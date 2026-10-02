@@ -93,6 +93,16 @@ def run_cli_loop() -> None:
                 print(f"Invalid choice: {error}")
 
         while True:
+            raw_numbers = input(
+                f"Enter {number_count} pool numbers (space-separated): "
+            )
+            try:
+                numbers = parse_n_pool_numbers(raw_numbers, number_count)
+                break
+            except ValueError as error:
+                print(f"Invalid numbers: {error}")
+
+        while True:
             raw_target_mode = input("Target mode (M=manual, R=random): ")
             try:
                 target_mode = parse_target_mode(raw_target_mode)
@@ -111,16 +121,6 @@ def run_cli_loop() -> None:
         else:
             target = random.randint(100, 999)
             print(f"Random target selected: {target}")
-
-        while True:
-            raw_numbers = input(
-                f"Enter {number_count} pool numbers (space-separated): "
-            )
-            try:
-                numbers = parse_n_pool_numbers(raw_numbers, number_count)
-                break
-            except ValueError as error:
-                print(f"Invalid numbers: {error}")
 
         result = _solve(target, numbers)
         distance = int(result["distance"])
