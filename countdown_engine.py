@@ -88,7 +88,19 @@ def _is_atomic_expression(expr: str) -> bool:
 
 
 def _is_grouped_expression(expr: str) -> bool:
-    return expr.startswith("(") and expr.endswith(")")
+    if not (expr.startswith("(") and expr.endswith(")")):
+        return False
+    # Verify the opening '(' at index 0 is matched by the closing ')'
+    # at the very end, not by some intermediate ')'.
+    depth = 0
+    for i, ch in enumerate(expr):
+        if ch == "(":
+            depth += 1
+        elif ch == ")":
+            depth -= 1
+        if depth == 0 and i < len(expr) - 1:
+            return False
+    return True
 
 
 def _format_operand(expr: str) -> str:
