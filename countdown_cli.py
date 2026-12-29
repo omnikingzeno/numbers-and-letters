@@ -9,16 +9,10 @@ from __future__ import annotations
 
 import random
 
-# Baseline engine imports (uncomment to switch back).
-# from countdown_engine import parse_pool_numbers
-# from countdown_engine import parse_target as _parse_target
-# from countdown_engine import score_points as _score_points
-# from countdown_engine import solve as _solve
-
-from countdown_engine_optimized import parse_pool_numbers
-from countdown_engine_optimized import parse_target as _parse_target
-from countdown_engine_optimized import score_points as _score_points
-from countdown_engine_optimized import solve as _solve
+from countdown_engine import parse_pool_numbers
+from countdown_engine import parse_target as _parse_target
+from countdown_engine import score_points as _score_points
+from countdown_engine import solve as _solve
 
 ALLOWED_NUMBER_COUNTS = {4, 5, 6}
 

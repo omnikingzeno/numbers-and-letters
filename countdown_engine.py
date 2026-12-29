@@ -1,14 +1,13 @@
-"""Shared Countdown solver engine for CLI versions.
+"""Countdown solver engine.
 
-This module centralizes validation, candidate generation, deterministic
-selection, and scoring so version-specific CLIs can stay thin.
+Handles input validation, the search for the best expression, and scoring.
 """
 
 from __future__ import annotations
 
 from collections import Counter
 from functools import lru_cache
-from itertools import combinations, permutations
+from itertools import combinations
 from typing import Any
 
 
@@ -141,60 +140,56 @@ def generate_binary_results(
     return results
 
 
-def _dedupe_candidates(candidates: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Keep first occurrence of candidates in deterministic order."""
-    deduped: list[dict[str, Any]] = []
-    seen: set[tuple[str, int, int]] = set()
+@lru_cache(maxsize=None)
+def _index_combinations(total: int, size: int) -> tuple[tuple[int, ...], ...]:
+    """Cached index combinations for subset enumeration."""
+    return tuple(combinations(range(total), size))
 
-    for candidate in candidates:
-        key = (candidate["expr"], candidate["value"], candidate["used_count"])
-        if key in seen:
+
+@lru_cache(maxsize=None)
+def _index_partition_pairs(
+    count: int,
+) -> tuple[tuple[tuple[int, ...], tuple[int, ...]], ...]:
+    """Cached unique index partitions for a count-sized tuple."""
+    indices = tuple(range(count))
+    partitions: list[tuple[tuple[int, ...], tuple[int, ...]]] = []
+
+    for size in range(1, count):
+        right_size = count - size
+        if size > right_size:
             continue
-        seen.add(key)
-        deduped.append(candidate)
 
-    return deduped
+        for left_indices in combinations(indices, size):
+            left_set = set(left_indices)
+            right_indices = tuple(index for index in indices if index not in left_set)
+
+            if size == right_size and left_indices > right_indices:
+                continue
+
+            partitions.append((left_indices, right_indices))
+
+    return tuple(partitions)
 
 
 def _iter_unique_partitions(
     values: tuple[int, ...],
-) -> list[tuple[tuple[int, ...], tuple[int, ...]]]:
+) -> tuple[tuple[tuple[int, ...], tuple[int, ...]], ...]:
     """Enumerate unique two-way partitions of a sorted values tuple."""
-    count = len(values)
     seen: set[tuple[tuple[int, ...], tuple[int, ...]]] = set()
     partitions: list[tuple[tuple[int, ...], tuple[int, ...]]] = []
 
-    for size in range(1, count):
-        for left_indices in combinations(range(count), size):
-            left_set = set(left_indices)
-            left = tuple(values[index] for index in range(count) if index in left_set)
-            right = tuple(
-                values[index] for index in range(count) if index not in left_set
-            )
-            pair = (left, right) if left <= right else (right, left)
-            if pair in seen:
-                continue
-            seen.add(pair)
-            partitions.append(pair)
+    for left_indices, right_indices in _index_partition_pairs(len(values)):
+        left = tuple(values[index] for index in left_indices)
+        right = tuple(values[index] for index in right_indices)
 
-    return partitions
+        pair = (left, right) if left <= right else (right, left)
+        if pair in seen:
+            continue
 
+        seen.add(pair)
+        partitions.append(pair)
 
-def _maybe_update_best_for_value(
-    best_by_value: dict[int, dict[str, Any]],
-    value: int,
-    expr: str,
-    depth: int,
-    order: int,
-) -> None:
-    """Store best expression for a value using (depth, order) ranking."""
-    existing = best_by_value.get(value)
-    if existing is None or depth < existing["operation_depth"]:
-        best_by_value[value] = {
-            "expr": expr,
-            "operation_depth": depth,
-            "order_index": order,
-        }
+    return tuple(partitions)
 
 
 @lru_cache(maxsize=None)
@@ -209,7 +204,7 @@ def _generate_exact_value_map(
         value = values[0]
         return ((value, str(value), 0, 0),)
 
-    best_by_value: dict[int, dict[str, Any]] = {}
+    best_by_value: dict[int, tuple[int, int, str]] = {}
     order_counter = 0
 
     for left_values, right_values in _iter_unique_partitions(values):
@@ -220,83 +215,70 @@ def _generate_exact_value_map(
             for right_value, right_expr, right_depth, _ in right_entries:
                 depth = max(left_depth, right_depth) + 1
 
-                # Addition (commutative) - one direction is enough.
                 add_expr = _format_binary_expr(left_expr, "+", right_expr)
-                _maybe_update_best_for_value(
-                    best_by_value,
-                    left_value + right_value,
-                    add_expr,
-                    depth,
-                    order_counter,
-                )
-                order_counter += 1
-
-                # Multiplication (commutative) with an obvious prune from article.
-                if left_value != 1 and right_value != 1:
-                    mul_expr = _format_binary_expr(left_expr, "*", right_expr)
-                    _maybe_update_best_for_value(
-                        best_by_value,
-                        left_value * right_value,
-                        mul_expr,
+                existing = best_by_value.get(left_value + right_value)
+                if existing is None or depth < existing[0]:
+                    best_by_value[left_value + right_value] = (
                         depth,
                         order_counter,
+                        add_expr,
                     )
                 order_counter += 1
 
-                # Subtraction (both directions) with non-negative constraint.
+                if left_value != 1 and right_value != 1:
+                    mul_expr = _format_binary_expr(left_expr, "*", right_expr)
+                    existing = best_by_value.get(left_value * right_value)
+                    if existing is None or depth < existing[0]:
+                        best_by_value[left_value * right_value] = (
+                            depth,
+                            order_counter,
+                            mul_expr,
+                        )
+                order_counter += 1
+
                 sub_lr = left_value - right_value
                 if sub_lr >= 0:
                     sub_lr_expr = _format_binary_expr(left_expr, "-", right_expr)
-                    _maybe_update_best_for_value(
-                        best_by_value,
-                        sub_lr,
-                        sub_lr_expr,
-                        depth,
-                        order_counter,
-                    )
+                    existing = best_by_value.get(sub_lr)
+                    if existing is None or depth < existing[0]:
+                        best_by_value[sub_lr] = (depth, order_counter, sub_lr_expr)
                 order_counter += 1
 
                 sub_rl = right_value - left_value
                 if sub_rl >= 0:
                     sub_rl_expr = _format_binary_expr(right_expr, "-", left_expr)
-                    _maybe_update_best_for_value(
-                        best_by_value,
-                        sub_rl,
-                        sub_rl_expr,
-                        depth,
-                        order_counter,
-                    )
+                    existing = best_by_value.get(sub_rl)
+                    if existing is None or depth < existing[0]:
+                        best_by_value[sub_rl] = (depth, order_counter, sub_rl_expr)
                 order_counter += 1
 
-                # Division (both directions) with integer/intermediate constraints.
                 if right_value not in {0, 1} and left_value % right_value == 0:
                     div_lr_expr = _format_binary_expr(left_expr, "/", right_expr)
-                    _maybe_update_best_for_value(
-                        best_by_value,
-                        left_value // right_value,
-                        div_lr_expr,
-                        depth,
-                        order_counter,
-                    )
+                    existing = best_by_value.get(left_value // right_value)
+                    if existing is None or depth < existing[0]:
+                        best_by_value[left_value // right_value] = (
+                            depth,
+                            order_counter,
+                            div_lr_expr,
+                        )
                 order_counter += 1
 
                 if left_value not in {0, 1} and right_value % left_value == 0:
                     div_rl_expr = _format_binary_expr(right_expr, "/", left_expr)
-                    _maybe_update_best_for_value(
-                        best_by_value,
-                        right_value // left_value,
-                        div_rl_expr,
-                        depth,
-                        order_counter,
-                    )
+                    existing = best_by_value.get(right_value // left_value)
+                    if existing is None or depth < existing[0]:
+                        best_by_value[right_value // left_value] = (
+                            depth,
+                            order_counter,
+                            div_rl_expr,
+                        )
                 order_counter += 1
 
-    as_list = [
-        (value, info["expr"], info["operation_depth"], info["order_index"])
-        for value, info in best_by_value.items()
+    ordered = [
+        (value, entry[2], entry[0], entry[1]) for value, entry in best_by_value.items()
     ]
-    as_list.sort(key=lambda item: item[3])
-    return tuple(as_list)
+    ordered.sort(key=lambda item: item[3])
+    return tuple(ordered)
 
 
 def generate_candidates_for_subset(nums: tuple[int, ...]) -> list[dict[str, Any]]:
@@ -304,8 +286,7 @@ def generate_candidates_for_subset(nums: tuple[int, ...]) -> list[dict[str, Any]
     if not nums:
         raise ValueError("Subset cannot be empty.")
 
-    sorted_values = tuple(sorted(nums))
-    exact_entries = _generate_exact_value_map(sorted_values)
+    exact_entries = _generate_exact_value_map(tuple(sorted(nums)))
     used_count = len(nums)
 
     return [
@@ -330,14 +311,33 @@ def generate_all_candidates(nums: tuple[int, ...]) -> list[dict[str, Any]]:
 
     for subset_size in range(1, total + 1):
         seen_subsets: set[tuple[int, ...]] = set()
-        for index_group in combinations(range(total), subset_size):
+        for index_group in _index_combinations(total, subset_size):
             subset = tuple(nums[index] for index in index_group)
             if subset in seen_subsets:
                 continue
             seen_subsets.add(subset)
-            generated.extend(generate_candidates_for_subset(subset))
 
-    deduped = _dedupe_candidates(generated)
+            exact_entries = _generate_exact_value_map(tuple(sorted(subset)))
+            for value, expr, depth, order in exact_entries:
+                generated.append(
+                    {
+                        "expr": expr,
+                        "value": value,
+                        "used_count": subset_size,
+                        "operation_depth": depth,
+                        "order_index": order,
+                    }
+                )
+
+    deduped: list[dict[str, Any]] = []
+    seen: set[tuple[str, int, int]] = set()
+    for candidate in generated:
+        key = (candidate["expr"], candidate["value"], candidate["used_count"])
+        if key in seen:
+            continue
+        seen.add(key)
+        deduped.append(candidate)
+
     for index, candidate in enumerate(deduped):
         candidate["order_index"] = index
 
@@ -350,50 +350,51 @@ def find_best_candidate(nums: tuple[int, ...], target: int) -> dict[str, Any]:
         raise ValueError("At least one number is required.")
 
     total = len(nums)
-    best: dict[str, Any] | None = None
+    best_expr = ""
+    best_value = 0
+    best_used_count = 0
+    best_depth = 0
+    best_order_index = 0
+    best_key: tuple[int, int, int, int] | None = None
+
     order_index = 0
 
     for subset_size in range(1, total + 1):
         seen_subsets: set[tuple[int, ...]] = set()
-        for index_group in combinations(range(total), subset_size):
+        for index_group in _index_combinations(total, subset_size):
             subset = tuple(nums[index] for index in index_group)
             if subset in seen_subsets:
                 continue
             seen_subsets.add(subset)
 
-            for candidate in generate_candidates_for_subset(subset):
-                candidate_with_order = {
-                    "expr": candidate["expr"],
-                    "value": candidate["value"],
-                    "used_count": candidate["used_count"],
-                    "operation_depth": candidate.get("operation_depth", 0),
-                    "order_index": order_index,
-                }
+            exact_entries = _generate_exact_value_map(tuple(sorted(subset)))
+            for value, expr, depth, _ in exact_entries:
+                candidate_key = (
+                    abs(value - target),
+                    -subset_size,
+                    depth,
+                    order_index,
+                )
+                if best_key is None or candidate_key < best_key:
+                    best_key = candidate_key
+                    best_expr = expr
+                    best_value = value
+                    best_used_count = subset_size
+                    best_depth = depth
+                    best_order_index = order_index
+
                 order_index += 1
 
-                if best is None:
-                    best = candidate_with_order
-                    continue
-
-                best_key = (
-                    abs(best["value"] - target),
-                    -best["used_count"],
-                    best.get("operation_depth", 0),
-                    best.get("order_index", 0),
-                )
-                candidate_key = (
-                    abs(candidate_with_order["value"] - target),
-                    -candidate_with_order["used_count"],
-                    candidate_with_order.get("operation_depth", 0),
-                    candidate_with_order.get("order_index", 0),
-                )
-                if candidate_key < best_key:
-                    best = candidate_with_order
-
-    if best is None:
+    if best_key is None:
         raise ValueError("No valid candidates were generated.")
 
-    return best
+    return {
+        "expr": best_expr,
+        "value": best_value,
+        "used_count": best_used_count,
+        "operation_depth": best_depth,
+        "order_index": best_order_index,
+    }
 
 
 def choose_best(candidates: list[dict[str, Any]], target: int) -> dict[str, Any]:
