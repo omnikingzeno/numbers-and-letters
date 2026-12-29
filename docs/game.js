@@ -7,13 +7,14 @@ const $ = (id) => document.getElementById(id);
 const ROUND_MS = ClockMusic.ROUND_SECONDS * 1000;
 const WEDGE_LENGTH = 2 * Math.PI * 48;
 const VISIBLE_SOLUTIONS = 3;
+const LEAD_IN_SECONDS = 3; // Time to copy down the letters or numbers
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 
 const ROUNDS = {
   letters: {
     name: "Letters round",
     title: "How many vowels?",
-    help: "The other letters will be consonants. The clock starts as soon as all nine are out.",
+    help: "The other letters will be consonants. Once all nine are out, you get 3 seconds to copy them down before the clock starts.",
     options: [3, 4, 5].map((count) => ({ count, label: "vowels" })),
     again: "Play another letters round",
     change: "Go to the numbers round",
@@ -22,7 +23,7 @@ const ROUNDS = {
   numbers: {
     name: "Numbers round",
     title: "How many large numbers?",
-    help: "Large numbers are 25, 50, 75 and 100. The rest will be from 1 to 10. The clock starts as soon as the target is out.",
+    help: "Large numbers are 25, 50, 75 and 100. The rest will be from 1 to 10. Once the target is out, you get 3 seconds to copy everything down before the clock starts.",
     options: [0, 1, 2, 3, 4].map((count) => ({ count, label: "large" })),
     again: "Play another numbers round",
     change: "Go to the letters round",
@@ -122,6 +123,8 @@ function prepareRoundScreen() {
   );
   $("play").hidden = false;
   $("play").classList.toggle("with-words", isLetters);
+  $("play").classList.add("waiting");
+  $("lead-in").hidden = true;
   $("word-form").hidden = !isLetters;
   $("word-input").value = "";
   setWordEntry(false);
@@ -168,7 +171,8 @@ async function startRound(count) {
 
   round = dealt;
   stoppedEarly = false;
-  startClock(current);
+  await showLeadIn(current);
+  if (current === session) startClock(current);
 }
 
 async function rollTarget(target, current) {
@@ -178,6 +182,17 @@ async function rollTarget(target, current) {
     await wait(60);
   }
   if (current === session) $("target-value").textContent = target;
+}
+
+async function showLeadIn(current) {
+  $("announcer").textContent = roundType === "letters"
+    ? `Your letters are ${[...round.letters.toUpperCase()].join(", ")}. The round starts in ${LEAD_IN_SECONDS} seconds.`
+    : `Your numbers are ${round.numbers.join(", ")}. The target is ${round.target}. The round starts in ${LEAD_IN_SECONDS} seconds.`;
+  for (let count = LEAD_IN_SECONDS; count > 0 && current === session; count -= 1) {
+    $("lead-in-count").textContent = count;
+    $("lead-in").hidden = false;
+    await wait(1000);
+  }
 }
 
 // Clock
@@ -202,13 +217,13 @@ function drawClock(msLeft) {
 function startClock(current) {
   ClockMusic.play(() => current === session).catch(() => {});
   deadline = performance.now() + ROUND_MS;
+  $("lead-in").hidden = true;
+  $("play").classList.remove("waiting");
   $("stop-button").disabled = false;
+  $("announcer").textContent = "The clock has started.";
   if (roundType === "letters") {
     setWordEntry(true);
     $("word-input").focus({ preventScroll: true });
-    $("announcer").textContent = `The clock has started. Your letters are ${[...round.letters.toUpperCase()].join(", ")}.`;
-  } else {
-    $("announcer").textContent = `The clock has started. Your numbers are ${round.numbers.join(", ")}. The target is ${round.target}.`;
   }
   timer = setInterval(() => {
     const msLeft = Math.max(0, deadline - performance.now());

@@ -174,6 +174,20 @@ main {
   justify-items: center;
   margin-top: 1.5rem;
 }
+/* Before the clock starts, only the lead-in shows. The rest keeps its space. */
+.play.waiting { position: relative; }
+.play.waiting > :not(.lead-in) { visibility: hidden; }
+.lead-in {
+  position: absolute;
+  top: clamp(0.5rem, 4vh, 2.5rem);
+  left: 0;
+  right: 0;
+  font-size: clamp(1.5rem, 5vw, 2rem);
+  font-weight: 700;
+  text-align: center;
+}
+.lead-in strong { display: block; font-size: clamp(6rem, 22vw, 9rem); line-height: 1.1; font-variant-numeric: tabular-nums; }
+
 .play.with-words { grid-template-columns: minmax(12rem, 17rem) minmax(0, 1fr); }
 .clock-wrap { display: grid; justify-items: center; gap: 0.75rem; width: 100%; }
 .clock { width: min(100%, 17rem); }
