@@ -20,7 +20,6 @@ Contents
 - `letters_engine.py`, `letters_cli.py` — letters solver and its command line version
 - `check_js_solvers.py` — checks that the page's solvers match the Python ones
 - `numbers_game_rules.md`, `letters_game_rules.md` — rules of each game
-- `datagenetics_countdown.html` — saved background article on the numbers game
 
 Run the Python solvers
 
@@ -55,6 +54,11 @@ such as FLAVOR, that a British dictionary would not.
 
 The list is derived from the UK Advanced Cryptics Dictionary, Copyright (c)
 J Ross Beresford 1993-2000. All Rights Reserved. See `docs/wordlist/NOTICE.txt`.
+
+Further reading
+
+- [Analysis of the numbers game](https://www.datagenetics.com/blog/august32014/), from
+  the DataGenetics blog
 
 Music
 
