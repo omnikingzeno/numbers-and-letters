@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Play a 30-second letters round or numbers round in your browser.">
+  <title>Numbers and Letters</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <button id="home-button" class="wordmark" type="button">Numbers and Letters</button>
+    <button id="music-button" class="quiet" type="button">Mute music</button>
+  </header>
+
+  <main>
+    <p id="error" class="error" role="alert" hidden></p>
+
+    <section id="screen-home" class="screen">
+      <h1 tabindex="-1">Pick a round</h1>
+      <p class="lead">You get 30 seconds on the clock.</p>
+      <div class="rounds">
+        <button id="choose-letters" class="round-card" type="button">
+          <span class="mini-tiles" aria-hidden="true"><i>W</i><i>O</i><i>R</i><i>D</i><i>S</i></span>
+          <strong>Letters round</strong>
+          <span>Write down every word you can make from nine letters.</span>
+        </button>
+        <button id="choose-numbers" class="round-card" type="button">
+          <span class="mini-tiles" aria-hidden="true"><i>75</i><i>6</i><i>3</i><i>10</i><i>2</i></span>
+          <strong>Numbers round</strong>
+          <span>Combine six numbers to reach the target. Have a pen and paper ready.</span>
+        </button>
+      </div>
+    </section>
+
+    <section id="screen-setup" class="screen" hidden>
+      <h1 id="setup-title" tabindex="-1"></h1>
+      <p id="setup-help" class="lead"></p>
+      <div id="setup-options" class="options"></div>
+    </section>
+
+    <section id="screen-round" class="screen" hidden>
+      <h1 id="round-title" class="visually-hidden" tabindex="-1"></h1>
+
+      <div id="target" class="target" hidden>
+        <span>Target</span>
+        <output id="target-value"></output>
+      </div>
+      <ul id="tiles" class="tiles"></ul>
+
+      <div id="play" class="play">
+        <div class="clock-wrap">
+          <svg class="clock" viewBox="-110 -110 220 220" aria-hidden="true">
+            <circle r="106" class="clock-rim"/>
+            <circle r="96" class="clock-face"/>
+            <circle id="clock-wedge" r="48" class="clock-wedge" transform="rotate(-90)"/>
+            <g id="clock-ticks"></g>
+            <line id="clock-hand" class="clock-hand" y1="0" y2="-90"/>
+            <circle r="31" class="clock-hub"/>
+            <text id="clock-seconds" class="clock-seconds" text-anchor="middle" dy="0.35em">30</text>
+          </svg>
+          <button id="stop-button" class="quiet" type="button">Stop the clock early</button>
+        </div>
+
+        <form id="word-form" class="words" autocomplete="off" hidden>
+          <label for="word-input">Your words</label>
+          <div class="word-entry">
+            <input id="word-input" type="text" maxlength="60" autocapitalize="none" autocorrect="off" spellcheck="false" aria-describedby="word-help">
+            <button type="submit" class="solid">Add</button>
+          </div>
+          <p id="word-help">Press Enter after each word. You'll see which ones are correct when time runs out.</p>
+          <ul id="word-list" class="word-list"></ul>
+        </form>
+      </div>
+
+      <div id="results" class="results" hidden>
+        <div id="results-body"></div>
+        <div class="actions">
+          <button id="again-button" class="solid" type="button"></button>
+          <button id="switch-button" class="quiet" type="button"></button>
+        </div>
+      </div>
+    </section>
+
+    <p id="announcer" class="visually-hidden" role="status"></p>
+  </main>
+
+  <footer class="credits">
+    <p>Word list Copyright © J Ross Beresford 1993-2000. All Rights Reserved. <a href="wordlist/NOTICE.txt">Word list licence</a></p>
+    <p>A fan-made game, not connected with any television programme.</p>
+  </footer>
+
+  <script type="module" src="game.js"></script>
+</body>
+</html>

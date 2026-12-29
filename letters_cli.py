@@ -1,4 +1,4 @@
-"""Countdown letters game CLI.
+"""Letters game CLI.
 
 Lets the player type nine letters or draw them at random each round, then
 shows the longest and second-longest words those letters can make.
@@ -9,10 +9,10 @@ from __future__ import annotations
 import textwrap
 from typing import Any
 
-from countdown_letters_engine import draw_letters
-from countdown_letters_engine import parse_letters
-from countdown_letters_engine import parse_vowel_count
-from countdown_letters_engine import solve
+from letters_engine import draw_letters
+from letters_engine import parse_letters
+from letters_engine import parse_vowel_count
+from letters_engine import solve
 
 
 def parse_letter_mode(raw: str) -> str:
@@ -51,7 +51,7 @@ def print_word_group(label: str, group: dict[str, Any]) -> None:
 
 def run_cli_loop() -> None:
     """Run the interactive letters game loop."""
-    print("Countdown Letters Solver")
+    print("Letters Solver")
     print("Nine letters: 3 to 5 vowels, the rest consonants")
     print("Choose letter mode each round: manual or random")
 
@@ -93,7 +93,7 @@ def run_cli_loop() -> None:
 
         again = input("\nSolve another round? (Y/N): ").strip().lower()
         if again not in {"y", "yes"}:
-            print("Exiting Countdown Letters Solver.")
+            print("Exiting Letters Solver.")
             break
 
 

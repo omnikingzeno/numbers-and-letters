@@ -1,4 +1,4 @@
-# Countdown Numbers Game Rules
+# Numbers Game Rules
 
 1. Six face-down numbered tiles are selected from a set of 24 shuffled tiles.
 2. Tiles come from two groups:

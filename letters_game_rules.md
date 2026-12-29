@@ -1,4 +1,4 @@
-# Countdown Letters Game Rules
+# Letters Game Rules
 
 1. Nine letter tiles are selected, one at a time, from two face-down stacks: vowels and consonants.
 2. The vowel stack contains only A, E, I, O and U. Y counts as a consonant.

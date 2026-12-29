@@ -1,4 +1,4 @@
-"""Countdown letters game solver engine.
+"""Letters game solver engine.
 
 Handles input validation, random letter draws, the word search, and scoring.
 """
@@ -6,6 +6,7 @@ Handles input validation, random letter draws, the word search, and scoring.
 from __future__ import annotations
 
 import random
+from collections import Counter
 from collections import defaultdict
 from functools import lru_cache
 from itertools import combinations
@@ -45,7 +46,10 @@ CONSONANT_STACK_COUNTS = {
     "z": 1,
 }
 
-WORD_LIST_PATH = Path(__file__).resolve().parent / "wordlist" / "eowl_words.txt"
+# The word list lives with the web page, which needs its own access to it.
+WORD_LIST_PATH = (
+    Path(__file__).resolve().parent / "docs" / "wordlist" / "eowl_words.txt"
+)
 
 
 def parse_letters(raw: str) -> str:
@@ -122,6 +126,20 @@ def find_words_of_length(letters: str, length: int) -> tuple[str, ...]:
     # Combinations of sorted letters are themselves sorted, so each one is a key.
     keys = {"".join(group) for group in combinations(sorted(letters), length)}
     return tuple(sorted(word for key in keys for word in index.get(key, ())))
+
+
+def check_word(letters: str, word: str) -> str:
+    """Check a player's word against the letters and the word list.
+
+    Returns "valid", "letters" if it needs letters that are not available, or
+    "unknown" if it is not in the word list.
+    """
+    cleaned = word.strip().lower()
+    if Counter(cleaned) - Counter(letters):
+        return "letters"
+    if cleaned in _load_word_index().get("".join(sorted(cleaned)), ()):
+        return "valid"
+    return "unknown"
 
 
 def score_points(length: int) -> int:

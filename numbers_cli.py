@@ -1,4 +1,4 @@
-"""Unified Countdown numbers game CLI.
+"""Numbers game CLI.
 
 Single entrypoint that lets the player choose how many numbers to use
 (4, 5, or 6) before each round, and choose whether the
@@ -9,10 +9,10 @@ from __future__ import annotations
 
 import random
 
-from countdown_engine import parse_pool_numbers
-from countdown_engine import parse_target as _parse_target
-from countdown_engine import score_points as _score_points
-from countdown_engine import solve as _solve
+from numbers_engine import parse_pool_numbers
+from numbers_engine import parse_target as _parse_target
+from numbers_engine import score_points as _score_points
+from numbers_engine import solve as _solve
 
 ALLOWED_NUMBER_COUNTS = {4, 5, 6}
 
@@ -59,7 +59,7 @@ def parse_n_pool_numbers(raw: str, number_count: int) -> tuple[int, ...]:
 
 
 def score_points(distance: int) -> int:
-    """Score according to standard Countdown thresholds."""
+    """Score according to the game's thresholds."""
     return _score_points(distance)
 
 
@@ -70,7 +70,7 @@ def format_numbers(numbers: tuple[int, ...]) -> str:
 
 def run_cli_loop() -> None:
     """Run the unified interactive CLI loop."""
-    print("Countdown Numbers Solver - Unified CLI")
+    print("Numbers Solver")
     print("Target range: 100 to 999")
     print("Choose number count each round: 4, 5, or 6")
     print("Choose target mode each round: manual or random")
@@ -133,7 +133,7 @@ def run_cli_loop() -> None:
 
         again = input("\nSolve another puzzle? (Y/N): ").strip().lower()
         if again not in {"y", "yes"}:
-            print("Exiting Countdown Numbers Solver.")
+            print("Exiting Numbers Solver.")
             break
 
 

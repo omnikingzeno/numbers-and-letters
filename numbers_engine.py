@@ -1,10 +1,11 @@
-"""Countdown solver engine.
+"""Numbers game solver engine.
 
 Handles input validation, the search for the best expression, and scoring.
 """
 
 from __future__ import annotations
 
+import random
 from collections import Counter
 from functools import lru_cache
 from itertools import combinations
@@ -29,6 +30,29 @@ STANDARD_POOL_COUNTS = Counter(
         10: 2,
     }
 )
+
+LARGE_NUMBERS = (25, 50, 75, 100)
+ROUND_NUMBER_COUNT = 6
+
+
+def draw_numbers(large_count: int) -> tuple[int, ...]:
+    """Draw six numbers at random, with the given count of large ones first."""
+    if not 0 <= large_count <= len(LARGE_NUMBERS):
+        raise ValueError(f"Choose from 0 to {len(LARGE_NUMBERS)} large numbers.")
+
+    small_tiles = [
+        number
+        for number in STANDARD_POOL_COUNTS.elements()
+        if number not in LARGE_NUMBERS
+    ]
+    large = random.sample(LARGE_NUMBERS, large_count)
+    small = random.sample(small_tiles, ROUND_NUMBER_COUNT - large_count)
+    return tuple(large + small)
+
+
+def draw_target() -> int:
+    """Draw a random target number."""
+    return random.randint(100, 999)
 
 
 def parse_target(raw: str) -> int:
@@ -72,7 +96,7 @@ def validate_pool_selection(nums: tuple[int, ...]) -> None:
         allowed_count = STANDARD_POOL_COUNTS.get(number, 0)
         if allowed_count == 0:
             raise ValueError(
-                f"{number} is not in the standard Countdown pool "
+                f"{number} is not in the standard pool "
                 "(allowed: 1-10, 25, 50, 75, 100)."
             )
         if selected_count > allowed_count:
@@ -192,7 +216,8 @@ def _iter_unique_partitions(
     return tuple(partitions)
 
 
-@lru_cache(maxsize=None)
+# One round needs at most 63 entries. The cap limits memory use over many rounds.
+@lru_cache(maxsize=512)
 def _generate_exact_value_map(
     values: tuple[int, ...],
 ) -> tuple[tuple[int, str, int, int], ...]:
@@ -413,8 +438,42 @@ def choose_best(candidates: list[dict[str, Any]], target: int) -> dict[str, Any]
     )
 
 
+def find_best_solutions(target: int, nums: tuple[int, ...]) -> dict[str, Any]:
+    """Find the closest reachable results, simplest expressions first.
+
+    Holds one expression for each different group of numbers that gets equally
+    close to the target, so "solutions" can include values either side of it.
+    """
+    subsets = {
+        tuple(sorted(group))
+        for size in range(1, len(nums) + 1)
+        for group in combinations(nums, size)
+    }
+    best_distance: int | None = None
+    found: list[tuple[int, int, str, int]] = []
+
+    for subset in subsets:
+        for value, expr, depth, _ in _generate_exact_value_map(subset):
+            distance = abs(value - target)
+            if best_distance is None or distance < best_distance:
+                best_distance = distance
+                found = []
+            if distance == best_distance:
+                found.append((len(subset), depth, expr, value))
+
+    if best_distance is None:
+        raise ValueError("At least one number is required.")
+
+    return {
+        "distance": best_distance,
+        "solutions": [
+            {"expression": expr, "value": value} for _, _, expr, value in sorted(found)
+        ],
+    }
+
+
 def score_points(distance: int) -> int:
-    """Score according to standard Countdown thresholds."""
+    """Score according to the game's thresholds."""
     if distance == 0:
         return 10
     if distance <= 5:
