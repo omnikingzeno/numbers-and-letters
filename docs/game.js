@@ -1,8 +1,9 @@
+import * as daily from "./daily.js";
+import { $, button, element, prettySum } from "./dom.js";
 import * as lettersSolver from "./letters-solver.js";
 import { ClockMusic } from "./music.js";
 import * as numbersSolver from "./numbers-solver.js";
-
-const $ = (id) => document.getElementById(id);
+import { askForNumber, askForWorking } from "./working.js";
 
 const ROUND_MS = ClockMusic.ROUND_SECONDS * 1000;
 const WEDGE_LENGTH = 2 * Math.PI * 48;
@@ -13,25 +14,54 @@ const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 const ROUNDS = {
   letters: {
     name: "Letters round",
-    title: "How many vowels?",
-    help: "The other letters will be consonants. Once all nine are out, you get 3 seconds to copy them down before the clock starts.",
-    options: [3, 4, 5].map((count) => ({ count, label: "vowels" })),
+    tileCount: 9,
+    revealMs: 220,
+    entry: {
+      label: "Your words",
+      button: "Add",
+      help: "Press Enter after each word. You'll see which ones are correct when time runs out.",
+    },
+    setup: {
+      title: "How many vowels?",
+      help: "The other letters will be consonants. Once all nine are out, you get 3 seconds to copy them down before the clock starts.",
+      options: [3, 4, 5],
+      unit: "vowels",
+    },
     again: "Play another letters round",
     change: "Go to the numbers round",
     other: "numbers",
+    dailyHelp: "Write down every word you can make from nine letters.",
   },
   numbers: {
     name: "Numbers round",
-    title: "How many large numbers?",
-    help: "Large numbers are 25, 50, 75 and 100. The rest will be from 1 to 10. Once the target is out, you get 3 seconds to copy everything down before the clock starts.",
-    options: [0, 1, 2, 3, 4].map((count) => ({ count, label: "large" })),
+    tileCount: 6,
+    revealMs: 300,
+    setup: {
+      title: "How many large numbers?",
+      help: "Large numbers are 25, 50, 75 and 100. The rest will be from 1 to 10. Once the target is out, you get 3 seconds to copy everything down before the clock starts.",
+      options: [0, 1, 2, 3, 4],
+      unit: "large",
+    },
     again: "Play another numbers round",
     change: "Go to the letters round",
     other: "letters",
+    dailyHelp: "Reach the target from six numbers. Have a pen and paper ready.",
+  },
+  conundrum: {
+    name: "Conundrum",
+    tileCount: 9,
+    revealMs: 120,
+    entry: {
+      label: "Your answer",
+      button: "Check",
+      help: "Unscramble all nine letters into one word. You can guess as often as you like.",
+    },
+    dailyHelp: "Unscramble one nine-letter word.",
   },
 };
 
 let roundType = null;
+let isDaily = false;
 let round = null; // What was dealt in the current round
 let words = [];
 let deadline = 0;
@@ -42,25 +72,16 @@ let session = 0;
 
 // Helpers
 
-function element(tag, className, text) {
-  const node = document.createElement(tag);
-  if (className) node.className = className;
-  if (text !== undefined) node.textContent = text;
-  return node;
-}
-
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-function showWordListError(retry) {
-  const button = element("button", "quiet", "Try again");
-  button.type = "button";
-  button.addEventListener("click", () => {
+function showError(message, retry) {
+  const tryAgain = button("quiet", "Try again", () => {
     $("error").hidden = true;
     retry();
   });
   $("error").replaceChildren(
-    "The word list didn't load. Check your internet connection, then try again. ",
-    button,
+    message,
+    tryAgain,
   );
   $("error").hidden = false;
 }
@@ -78,6 +99,7 @@ function showScreen(name) {
 // Choosing a round
 
 function leaveRound() {
+  if (timer && roundType === "letters") addWords(); // Keep a half-typed daily word
   session += 1;
   clearInterval(timer);
   timer = null;
@@ -92,40 +114,111 @@ function goHome() {
 function openSetup(type) {
   leaveRound();
   roundType = type;
-  const config = ROUNDS[type];
-  $("setup-title").textContent = config.title;
-  $("setup-help").textContent = config.help;
+  isDaily = false;
+  const { title, help, options, unit } = ROUNDS[type].setup;
+  $("setup-title").textContent = title;
+  $("setup-help").textContent = help;
   $("setup-options").replaceChildren(
-    ...config.options.map(({ count, label }) => {
-      const button = element("button", "option");
-      button.type = "button";
-      button.append(element("strong", "", count), label);
-      button.addEventListener("click", () => startRound(count));
-      return button;
+    ...options.map((count) => {
+      const option = button("option", "", () => startRound(count));
+      option.append(element("strong", "", count), unit);
+      return option;
     }),
   );
   showScreen("setup");
 }
 
+// Daily challenge
+
+async function openDaily() {
+  leaveRound();
+  const current = session;
+  try {
+    await daily.openToday();
+  } catch {
+    if (current === session) {
+      showError("Today's challenge isn't available right now. Check your internet connection, or try again in a few minutes. ", openDaily);
+    }
+    return;
+  }
+  if (current === session) showDaily();
+}
+
+// Stays on the challenge being played, even if a new day has just begun.
+function showDaily() {
+  leaveRound();
+  const day = daily.getDay();
+  const date = daily.dayStart(day).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+  $("daily-date").textContent = `Number ${day}, ${date}`;
+  const next = daily.dayStart(day + 1).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  $("daily-next").textContent = `The next challenge arrives at ${next} your time.`;
+  $("daily-rounds").replaceChildren(
+    ...daily.TYPES.map((type) => {
+      const finished = daily.isFinished(type);
+      const { name, dailyHelp } = ROUNDS[type];
+      const item = element("li", finished ? "finished" : "");
+      const text = element("div");
+      text.append(element("strong", "", name), element("span", "", finished ? daily.describeResult(type) : dailyHelp));
+      let action = "Play";
+      if (finished) action = "See answers";
+      else if (daily.getAttempt(type).deadline) action = "Continue";
+      const open = button(finished ? "quiet" : "solid", action, () => startDailyRound(type));
+      open.setAttribute("aria-label", `${action}: ${name}`);
+      item.append(text, open);
+      return item;
+    }),
+  );
+  const complete = !daily.nextUnfinished();
+  $("daily-rules").hidden = complete;
+  $("daily-share").hidden = !complete;
+  $("share-note").textContent = "";
+  if (complete) $("share-text").textContent = daily.shareText();
+  showScreen("daily");
+}
+
+// Phones get their share menu. Everything else copies the text.
+async function shareDaily() {
+  const text = daily.shareText();
+  if (navigator.share && matchMedia("(pointer: coarse)").matches) {
+    try {
+      await navigator.share({ text });
+      return;
+    } catch (error) {
+      if (error.name === "AbortError") return; // The player closed the menu
+    }
+  }
+  try {
+    await navigator.clipboard.writeText(text);
+    $("share-note").textContent = "Copied. Paste it wherever you like.";
+  } catch {
+    getSelection().selectAllChildren($("share-text"));
+    $("share-note").textContent = "Copying was blocked, so the text is selected for you to copy.";
+  }
+}
+
 // Dealing
 
 function prepareRoundScreen() {
-  const isLetters = roundType === "letters";
+  const { name, tileCount, entry } = ROUNDS[roundType];
   words = [];
   round = null;
-  $("round-title").textContent = ROUNDS[roundType].name;
-  $("target").hidden = isLetters;
+  stoppedEarly = false;
+  $("round-title").textContent = name;
+  $("target").hidden = roundType !== "numbers";
   $("target-value").textContent = "???";
   $("tiles").className = `tiles ${roundType}`;
-  $("tiles").style.setProperty("--count", isLetters ? 9 : 6);
-  $("tiles").replaceChildren(
-    ...Array.from({ length: isLetters ? 9 : 6 }, () => element("li", "tile")),
-  );
+  $("tiles").style.setProperty("--count", tileCount);
+  $("tiles").replaceChildren(...Array.from({ length: tileCount }, () => element("li", "tile")));
   $("play").hidden = false;
-  $("play").classList.toggle("with-words", isLetters);
+  $("play").classList.toggle("with-words", Boolean(entry));
   $("play").classList.add("waiting");
   $("lead-in").hidden = true;
-  $("word-form").hidden = !isLetters;
+  $("word-form").hidden = !entry;
+  if (entry) {
+    $("word-label").textContent = entry.label;
+    $("word-submit").textContent = entry.button;
+    $("word-help").textContent = entry.help;
+  }
   $("word-input").value = "";
   setWordEntry(false);
   renderWords();
@@ -134,45 +227,96 @@ function prepareRoundScreen() {
   drawClock(ROUND_MS);
 }
 
-async function startRound(count) {
+// Show the empty round screen, then get what will be dealt. Returns null if the
+// player left or the word list failed to load.
+async function dealRound(deal, retry) {
   ClockMusic.unlock();
   leaveRound();
   const current = session;
-  const isLetters = roundType === "letters";
   prepareRoundScreen();
   showScreen("round");
-
-  if (isLetters) {
+  if (roundType !== "numbers") {
     try {
       await lettersSolver.loadWordList();
     } catch {
-      if (current === session) showWordListError(() => startRound(count));
-      return;
+      if (current === session) {
+        showError("The word list didn't load. Check your internet connection, then try again. ", retry);
+      }
+      return null;
     }
-    if (current !== session) return;
+    if (current !== session) return null;
+  }
+  round = deal();
+  return current;
+}
+
+async function startRound(count) {
+  const current = await dealRound(
+    () => (roundType === "letters"
+      ? { letters: lettersSolver.drawLetters(count) }
+      : { numbers: numbersSolver.drawNumbers(count), target: numbersSolver.drawTarget() }),
+    () => startRound(count),
+  );
+  if (current !== null) revealAndStart(current);
+}
+
+// Start, carry on with or look back at one of today's rounds.
+async function startDailyRound(type) {
+  roundType = type;
+  isDaily = true;
+  const current = await dealRound(
+    () => daily.getPuzzle(type),
+    () => startDailyRound(type),
+  );
+  if (current === null) return;
+
+  const attempt = daily.getAttempt(type);
+  if (!attempt.deadline) {
+    // Save this before anything is shown, so leaving now doesn't give extra time.
+    const { tileCount, revealMs } = ROUNDS[type];
+    const beforeClock = tileCount * revealMs + LEAD_IN_SECONDS * 1000 + 2000;
+    daily.saveAttempt(type, { deadline: Date.now() + beforeClock + ROUND_MS });
+    revealAndStart(current);
+    return;
   }
 
-  const dealt = isLetters
-    ? { letters: lettersSolver.drawLetters(count) }
-    : { numbers: numbersSolver.drawNumbers(count), target: numbersSolver.drawTarget() };
-  const values = isLetters ? [...dealt.letters.toUpperCase()] : dealt.numbers;
+  showAllTiles();
+  words = attempt.words ?? [];
+  renderWords();
+  const msLeft = Math.min(ROUND_MS, attempt.deadline - Date.now());
+  if (attempt.result) showResults();
+  else if (msLeft > 0) startClock(current, msLeft);
+  else endRound();
+}
+
+const tileValues = () =>
+  (roundType === "numbers" ? round.numbers : [...round.letters.toUpperCase()]);
+
+function showTile(tile, value) {
+  tile.textContent = value;
+  tile.classList.add("shown");
+}
+
+function showAllTiles() {
+  const values = tileValues();
+  [...$("tiles").children].forEach((tile, index) => showTile(tile, values[index]));
+  if (roundType === "numbers") $("target-value").textContent = round.target;
+}
+
+async function revealAndStart(current) {
+  const values = tileValues();
   for (const [index, tile] of [...$("tiles").children].entries()) {
-    await wait(isLetters ? 220 : 300);
+    await wait(ROUNDS[roundType].revealMs);
     if (current !== session) return;
-    tile.textContent = values[index];
-    tile.classList.add("shown");
+    showTile(tile, values[index]);
   }
-  if (!isLetters) {
-    await rollTarget(dealt.target, current);
-  }
+  if (roundType === "numbers") await rollTarget(round.target, current);
   // A failure here only means playing without music.
   await ClockMusic.render().catch(() => {});
   if (current !== session) return;
 
-  round = dealt;
-  stoppedEarly = false;
   await showLeadIn(current);
-  if (current === session) startClock(current);
+  if (current === session) startClock(current, ROUND_MS);
 }
 
 async function rollTarget(target, current) {
@@ -185,9 +329,10 @@ async function rollTarget(target, current) {
 }
 
 async function showLeadIn(current) {
-  $("announcer").textContent = roundType === "letters"
-    ? `Your letters are ${[...round.letters.toUpperCase()].join(", ")}. The round starts in ${LEAD_IN_SECONDS} seconds.`
-    : `Your numbers are ${round.numbers.join(", ")}. The target is ${round.target}. The round starts in ${LEAD_IN_SECONDS} seconds.`;
+  const dealt = roundType === "numbers"
+    ? `Your numbers are ${round.numbers.join(", ")}. The target is ${round.target}.`
+    : `Your letters are ${tileValues().join(", ")}.`;
+  $("announcer").textContent = `${dealt} The round starts in ${LEAD_IN_SECONDS} seconds.`;
   for (let count = LEAD_IN_SECONDS; count > 0 && current === session; count -= 1) {
     $("lead-in-count").textContent = count;
     $("lead-in").hidden = false;
@@ -214,47 +359,72 @@ function drawClock(msLeft) {
   $("clock-seconds").textContent = Math.ceil(msLeft / 1000);
 }
 
-function startClock(current) {
-  ClockMusic.play(() => current === session).catch(() => {});
-  deadline = performance.now() + ROUND_MS;
+function startClock(current, msLeft) {
+  ClockMusic.play(() => current === session, (ROUND_MS - msLeft) / 1000).catch(() => {});
+  deadline = performance.now() + msLeft;
+  if (isDaily) daily.saveAttempt(roundType, { deadline: Date.now() + msLeft });
   $("lead-in").hidden = true;
   $("play").classList.remove("waiting");
   $("stop-button").disabled = false;
   $("announcer").textContent = "The clock has started.";
-  if (roundType === "letters") {
+  if (ROUNDS[roundType].entry) {
     setWordEntry(true);
     $("word-input").focus({ preventScroll: true });
   }
   timer = setInterval(() => {
-    const msLeft = Math.max(0, deadline - performance.now());
-    drawClock(msLeft);
-    if (msLeft === 0) endRound();
+    const left = Math.max(0, deadline - performance.now());
+    drawClock(left);
+    if (left === 0) endRound();
   }, 50);
 }
 
 function endRound() {
+  if (roundType === "letters") addWords(); // Count a word that was typed but not entered yet
+  if (roundType === "conundrum" && timer && isAnswer($("word-input").value)) {
+    finishConundrum();
+    return;
+  }
+  stopRound();
+  if (!isDaily) {
+    showResults();
+    return;
+  }
+
+  daily.saveAttempt(roundType, { deadline: Date.now() });
+  if (roundType === "numbers") {
+    askForDailyNumber();
+    return;
+  }
+  daily.saveAttempt(roundType, {
+    result: roundType === "letters" ? bestLettersResult() : { seconds: null },
+  });
+  showResults();
+}
+
+function stopRound() {
   clearInterval(timer);
   timer = null;
   $("stop-button").disabled = true;
   $("announcer").textContent = "";
-  if (roundType === "letters") {
-    addWords(); // Count a word that was typed but not entered yet
-    setWordEntry(false);
-  }
-  showResults();
+  setWordEntry(false);
 }
 
 // Writing words
 
 function setWordEntry(enabled) {
   $("word-input").disabled = !enabled;
-  $("word-form").querySelector("[type=submit]").disabled = !enabled;
+  $("word-submit").disabled = !enabled;
 }
 
 function addWords() {
   const typed = $("word-input").value.toLowerCase().split(/[\s,]+/).filter(Boolean);
   $("word-input").value = "";
-  words = [...new Set([...words, ...typed])];
+  setWords([...new Set([...words, ...typed])]);
+}
+
+function setWords(updated) {
+  words = updated;
+  if (isDaily) daily.saveAttempt("letters", { words });
   renderWords();
 }
 
@@ -262,37 +432,130 @@ function renderWords() {
   $("word-list").replaceChildren(
     ...words.map((word) => {
       const item = element("li");
-      const button = element("button", "", word);
-      const cross = element("span", "", "×");
-      cross.setAttribute("aria-hidden", "true");
-      button.type = "button";
-      button.setAttribute("aria-label", `Remove ${word}`);
-      button.append(cross);
-      button.addEventListener("click", () => {
+      const remove = button("", word, () => {
         if (!timer) return;
-        words = words.filter((other) => other !== word);
-        renderWords();
+        setWords(words.filter((other) => other !== word));
         $("word-input").focus();
       });
-      item.append(button);
+      const cross = element("span", "", "×");
+      cross.setAttribute("aria-hidden", "true");
+      remove.setAttribute("aria-label", `Remove ${word}`);
+      remove.append(cross);
+      item.append(remove);
       return item;
     }),
   );
 }
 
+// Solving the conundrum
+
+// Only one word uses all nine letters, so the answer never has to be published.
+const conundrumAnswer = () => lettersSolver.solve(round.letters)[0].words[0];
+const isAnswer = (guess) => guess.trim().toLowerCase() === conundrumAnswer();
+
+function guessConundrum() {
+  const guess = $("word-input").value.trim();
+  if (!guess) return;
+  if (isAnswer(guess)) {
+    finishConundrum();
+    return;
+  }
+  $("word-input").value = "";
+  $("word-help").textContent = `${guess.toUpperCase()} isn't it. Keep going.`;
+  $("announcer").textContent = $("word-help").textContent;
+}
+
+function finishConundrum() {
+  const secondsUsed = Math.ceil((ROUND_MS - Math.max(0, deadline - performance.now())) / 1000);
+  stopRound();
+  ClockMusic.stop();
+  daily.saveAttempt("conundrum", {
+    deadline: Date.now(),
+    result: { seconds: Math.max(1, secondsUsed) },
+  });
+  showResults();
+}
+
+// Checking a daily numbers answer
+
+function askForDailyNumber() {
+  const finish = (expression, distance) => {
+    daily.saveAttempt("numbers", { result: { expression, distance } });
+    showResults();
+  };
+  const { declared } = daily.getAttempt("numbers");
+  if (declared === undefined) {
+    showPanel(askForNumber((number) => {
+      if (number === null) {
+        finish(null, null);
+        return;
+      }
+      daily.saveAttempt("numbers", { declared: number });
+      askForDailyNumber();
+    }));
+    return;
+  }
+  const distance = Math.abs(declared - round.target);
+  if (round.numbers.includes(declared)) {
+    finish(String(declared), distance); // One of the tiles, so no working needed
+    return;
+  }
+  showPanel(askForWorking(round.numbers, declared, (expression) => {
+    finish(expression, expression === null ? null : distance);
+  }));
+}
+
 // Results
 
-function showResults() {
-  $("results-body").replaceChildren(
-    ...(roundType === "letters" ? letterResults() : numberResults()),
-  );
-  $("again-button").textContent = ROUNDS[roundType].again;
-  $("switch-button").textContent = ROUNDS[roundType].change;
+// Swap the clock for a panel, with its heading focused for screen readers.
+function showPanel(nodes) {
+  $("results-body").replaceChildren(...nodes);
+  $("results-actions").hidden = true;
   $("play").hidden = true;
   $("results").hidden = false;
   const heading = $("results-body").querySelector("h2");
   heading.tabIndex = -1;
   heading.focus({ preventScroll: true });
+}
+
+function showResults() {
+  const makeResults = { letters: letterResults, numbers: numberResults, conundrum: conundrumResults };
+  showPanel(makeResults[roundType]());
+  $("results-actions").hidden = false;
+  if (isDaily) {
+    const next = daily.nextUnfinished();
+    $("again-button").textContent = next ? `Next: ${ROUNDS[next].name.toLowerCase()}` : "See today's result";
+    $("switch-button").textContent = "Back to the daily challenge";
+    $("switch-button").hidden = !next;
+  } else {
+    $("again-button").textContent = ROUNDS[roundType].again;
+    $("switch-button").textContent = ROUNDS[roundType].change;
+    $("switch-button").hidden = false;
+  }
+}
+
+function playNext() {
+  if (!isDaily) openSetup(roundType);
+  else if (daily.nextUnfinished()) startDailyRound(daily.nextUnfinished());
+  else showDaily();
+}
+
+function bestLettersResult() {
+  const valid = words.filter((word) => lettersSolver.checkWord(round.letters, word) === "valid");
+  return {
+    length: Math.max(0, ...valid.map((word) => word.length)),
+    best: lettersSolver.solve(round.letters)[0].length,
+  };
+}
+
+function conundrumResults() {
+  const { seconds } = daily.getAttempt("conundrum").result;
+  const answer = element("p", "conundrum-answer");
+  answer.append("The answer was ", element("strong", "", conundrumAnswer().toUpperCase()));
+  return [
+    element("h2", "", seconds === null ? "Not this time" : `You got it in ${seconds} ${seconds === 1 ? "second" : "seconds"}`),
+    answer,
+  ];
 }
 
 function letterResults() {
@@ -347,7 +610,8 @@ function letterResults() {
 
 function numberResults() {
   const { distance, solutions } = numbersSolver.findBestSolutions(round.target, round.numbers);
-  const nodes = [element("h2", "", "Did you get it?")];
+  const pretty = ({ expression, value }) => `${prettySum(expression)} = ${value}`;
+  const nodes = isDaily ? dailyNumberHeading() : [element("h2", "", "Did you get it?")];
   const many = solutions.length > 1;
   if (distance === 0) {
     nodes.push(element("p", "", many
@@ -357,8 +621,6 @@ function numberResults() {
     nodes.push(element("p", "", `${round.target} can't be made with these numbers. The closest you can get is ${distance} away:`));
   }
 
-  const pretty = ({ expression, value }) =>
-    `${expression.replaceAll("*", "×").replaceAll("/", "÷").replaceAll("-", "−")} = ${value}`;
   const listOf = (items) => {
     const list = element("ul", "solutions");
     list.append(...items.map((item) => element("li", "", pretty(item))));
@@ -373,6 +635,18 @@ function numberResults() {
     nodes.push(more);
   }
   return nodes;
+}
+
+function dailyNumberHeading() {
+  const { result, declared } = daily.getAttempt("numbers");
+  if (result.expression === null) return [element("h2", "", "Not this time")];
+  const working = declared === Number(result.expression)
+    ? `You used the ${declared} on its own.`
+    : `Your answer: ${prettySum(result.expression)} = ${declared}`;
+  return [
+    element("h2", "", result.distance === 0 ? "You got it" : `You were ${result.distance} away`),
+    element("p", "your-working", working),
+  ];
 }
 
 // Music setting
@@ -405,8 +679,13 @@ $("music-button").addEventListener("click", () => {
 $("home-button").addEventListener("click", goHome);
 $("choose-letters").addEventListener("click", () => openSetup("letters"));
 $("choose-numbers").addEventListener("click", () => openSetup("numbers"));
-$("again-button").addEventListener("click", () => openSetup(roundType));
-$("switch-button").addEventListener("click", () => openSetup(ROUNDS[roundType].other));
+$("choose-daily").addEventListener("click", openDaily);
+$("share-button").addEventListener("click", shareDaily);
+$("again-button").addEventListener("click", playNext);
+$("switch-button").addEventListener("click", () => {
+  if (isDaily) showDaily();
+  else openSetup(ROUNDS[roundType].other);
+});
 $("stop-button").addEventListener("click", () => {
   if (!timer) return;
   ClockMusic.stop();
@@ -415,7 +694,9 @@ $("stop-button").addEventListener("click", () => {
 });
 $("word-form").addEventListener("submit", (event) => {
   event.preventDefault();
-  if (timer) addWords();
+  if (!timer) return;
+  if (roundType === "conundrum") guessConundrum();
+  else addWords();
 });
 
 applyMuted();

@@ -207,14 +207,14 @@ export const ClockMusic = (() => {
     ctx.resume();
   }
 
-  async function play(isStillWanted) {
+  async function play(isStillWanted, secondsIn = 0) {
     const buffer = await render();
     if (!ctx || !isStillWanted()) return;
     stop();
     source = ctx.createBufferSource();
     source.buffer = buffer;
     source.connect(volume);
-    source.start();
+    source.start(0, secondsIn);
   }
 
   function stop() {

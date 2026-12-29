@@ -40,11 +40,11 @@ export function loadWordList() {
   return loading;
 }
 
-export function drawLetters(vowelCount) {
+export function drawLetters(vowelCount, random) {
   return shuffle([
-    ...drawTiles([...VOWEL_STACK], vowelCount),
-    ...drawTiles([...CONSONANT_STACK], LETTER_COUNT - vowelCount),
-  ]).join("");
+    ...drawTiles([...VOWEL_STACK], vowelCount, random),
+    ...drawTiles([...CONSONANT_STACK], LETTER_COUNT - vowelCount, random),
+  ], random).join("");
 }
 
 // Every group of `size` items, keeping their order.

@@ -3,10 +3,25 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Play a 30-second letters round or numbers round in your browser.">
+  <meta name="description" content="A daily letters, numbers and conundrum challenge, plus 30-second rounds to play as often as you like.">
   <title>Numbers and Letters</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="style.css">
+  <!-- Raise every v= number together when any file changes, so browsers never mix
+       saved copies of old files with new ones. -->
+  <link rel="stylesheet" href="style.css?v=2">
+  <script type="importmap">
+    {
+      "imports": {
+        "./daily.js": "./daily.js?v=2",
+        "./dom.js": "./dom.js?v=2",
+        "./letters-solver.js": "./letters-solver.js?v=2",
+        "./music.js": "./music.js?v=2",
+        "./numbers-solver.js": "./numbers-solver.js?v=2",
+        "./random.js": "./random.js?v=2",
+        "./working.js": "./working.js?v=2"
+      }
+    }
+  </script>
 </head>
 <body>
   <header class="top">
@@ -20,6 +35,11 @@
     <section id="screen-home" class="screen">
       <h1 tabindex="-1">Pick a round</h1>
       <p class="lead">You get 30 seconds on the clock.</p>
+      <button id="choose-daily" class="daily-card" type="button">
+        <strong>Daily challenge</strong>
+        <span>Letters, numbers and a nine-letter conundrum. The same for everyone, with one go at each.</span>
+      </button>
+      <h2 class="practice-title">Or play as many as you like</h2>
       <div class="rounds">
         <button id="choose-letters" class="round-card" type="button">
           <span class="mini-tiles" aria-hidden="true"><i>W</i><i>O</i><i>R</i><i>D</i><i>S</i></span>
@@ -31,6 +51,20 @@
           <strong>Numbers round</strong>
           <span>Combine six numbers to reach the target. Have a pen and paper ready.</span>
         </button>
+      </div>
+    </section>
+
+    <section id="screen-daily" class="screen" hidden>
+      <h1 tabindex="-1">Daily challenge</h1>
+      <p id="daily-date" class="lead"></p>
+      <ul id="daily-rounds" class="daily-rounds"></ul>
+      <p id="daily-rules">You get one go at each round, and the clock keeps running if you leave. Finish all three to share your result.</p>
+      <div id="daily-share" class="results" hidden>
+        <h2>Today's result</h2>
+        <pre id="share-text"></pre>
+        <button id="share-button" class="solid" type="button">Share result</button>
+        <p id="share-note" class="note" role="status"></p>
+        <p id="daily-next"></p>
       </div>
     </section>
 
@@ -68,19 +102,19 @@
         </div>
 
         <form id="word-form" class="words" autocomplete="off" hidden>
-          <label for="word-input">Your words</label>
+          <label id="word-label" for="word-input"></label>
           <div class="word-entry">
             <input id="word-input" type="text" maxlength="60" autocapitalize="none" autocorrect="off" spellcheck="false" aria-describedby="word-help">
-            <button type="submit" class="solid">Add</button>
+            <button id="word-submit" type="submit" class="solid"></button>
           </div>
-          <p id="word-help">Press Enter after each word. You'll see which ones are correct when time runs out.</p>
+          <p id="word-help"></p>
           <ul id="word-list" class="word-list"></ul>
         </form>
       </div>
 
       <div id="results" class="results" hidden>
         <div id="results-body"></div>
-        <div class="actions">
+        <div id="results-actions" class="actions">
           <button id="again-button" class="solid" type="button"></button>
           <button id="switch-button" class="quiet" type="button"></button>
         </div>
@@ -95,6 +129,6 @@
     <p>A fan-made game, not connected with any television programme.</p>
   </footer>
 
-  <script type="module" src="game.js"></script>
+  <script type="module" src="game.js?v=2"></script>
 </body>
 </html>

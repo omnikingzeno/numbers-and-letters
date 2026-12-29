@@ -4,6 +4,9 @@ Two quick word and number games against a 30-second clock.
 
 **Play it here: https://omnikingzeno.github.io/numbers-and-letters/**
 
+- **Daily challenge:** a letters round, a numbers round and a nine-letter conundrum. They
+  are the same for everyone each day, with one go at each. You see the answers
+  once you've had your go, and you can share your result without giving them away.
 - **Letters round:** choose how many vowels you want, then type as many words as you
   can from nine letters. When time runs out, you see which words are correct and the
   longest ones you could have made.
@@ -15,6 +18,7 @@ This is a fan-made project, not connected with any television programme.
 
 Contents
 - `docs/` — the game page, published with GitHub Pages
+- `tools/` — makes the daily challenge
 - `docs/wordlist/` — word list for the letters game, with its copyright notice
 - `numbers_engine.py`, `numbers_cli.py` — numbers solver and its command line version
 - `letters_engine.py`, `letters_cli.py` — letters solver and its command line version
@@ -37,6 +41,35 @@ python -m http.server --directory docs
 ```
 
 Then open http://localhost:8000.
+
+Publishing changes
+
+Pushing to `main` updates the live game, through `.github/workflows/publish.yml`. If you
+change a style or script file, raise every `v=` number in `docs/index.html` first, so
+players get the new files together.
+
+Daily puzzles
+
+A GitHub Actions job makes each day's puzzles with `tools/make-daily.mjs` and publishes
+them as `daily.json`. A new challenge starts at midnight UTC. The puzzles depend on a
+secret key, stored as the `DAILY_KEY` repository secret, so future ones can't be worked
+out from this repository. The next challenge is published up to 90 minutes early in case
+the job runs late, and the page doesn't show it until its day starts.
+
+- Never commit the key or `daily.json`, and don't print puzzles in the job.
+- Changing the key, the solvers, the word list or the puzzle rules can change the current
+  day's puzzles. Adding or removing conundrum words changes their order, so some may repeat.
+- GitHub turns off scheduled jobs after 60 days without activity in a public repository.
+  Turn it back on from the Actions tab.
+- Players' attempts are saved in their own browsers. The page checks answers itself, so
+  someone determined can still work out the current day's answers.
+
+To try the daily challenge on your own computer, make a sample one (needs Node.js 22 or
+later). Any key of at least 32 characters works, but don't use the real one:
+
+```bash
+DAILY_KEY=just-a-sample-key-for-local-testing node tools/make-daily.mjs
+```
 
 Changing a solver
 

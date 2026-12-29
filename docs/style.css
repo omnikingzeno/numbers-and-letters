@@ -78,12 +78,45 @@ main {
   padding: clamp(0.75rem, 3vh, 2rem) clamp(1rem, 4vw, 2.5rem) 3rem;
 }
 
-#screen-home h1, #screen-setup h1 {
+#screen-home h1, #screen-setup h1, #screen-daily h1 {
   font-size: clamp(2.25rem, 7vw, 3.75rem);
   line-height: 1.1;
   text-wrap: balance;
 }
 .lead { margin-top: 0.5rem; font-size: 1.1875rem; max-width: 40rem; }
+
+.daily-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  width: 100%;
+  margin-top: 2rem;
+  padding: 1.5rem;
+  border: 0;
+  border-radius: 16px;
+  background: var(--tile);
+  text-align: left;
+}
+.daily-card:hover { background: #fff3d1; }
+.daily-card strong { font-size: clamp(1.75rem, 5vw, 2.25rem); line-height: 1.2; }
+.practice-title { margin-top: 2rem; font-size: 1.375rem; }
+.practice-title + .rounds { margin-top: 0.75rem; }
+
+.daily-rounds { display: grid; gap: 0.75rem; margin: 2rem 0 1.25rem; }
+.daily-rounds li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.125rem 1.25rem;
+  border-radius: 14px;
+  background: var(--tile);
+}
+.daily-rounds li > div { min-width: 0; }
+.daily-rounds strong { display: block; font-size: 1.375rem; line-height: 1.25; }
+.daily-rounds button { flex: none; }
+#share-text { margin: 0.75rem 0 1.25rem; font: inherit; font-size: 1.125rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+#share-note:not(:empty) { margin: 0.75rem 0; }
 
 .rounds {
   display: grid;
@@ -227,6 +260,31 @@ main {
 }
 .word-list button span { margin-left: 0.5rem; color: var(--muted); }
 .word-list button:hover { background: #ece8f2; }
+
+/* Showing the working for a daily numbers round */
+.declare label { display: block; margin-top: 1.25rem; font-size: 1.25rem; font-weight: 700; }
+.declare input { max-width: 14rem; }
+.declare .quiet { margin-top: 1rem; }
+.note { min-height: 1.5em; margin-top: 0.5rem; font-weight: 700; }
+.working-tiles, .working-operators { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 1rem; }
+.working-tile, .working-operator {
+  min-width: 3.5rem;
+  min-height: 3.5rem;
+  padding: 0.25rem 0.75rem;
+  border: 2px solid var(--ink);
+  border-radius: var(--radius);
+  background: var(--tile);
+  font-size: 1.5rem;
+  font-weight: 700;
+}
+.working-operator { background: #eeecf4; }
+.working-operator:disabled { opacity: 0.45; cursor: default; }
+.working [aria-pressed="true"] { background: var(--ink); color: #fff; }
+.working-steps { margin: 0; padding-left: 1.5rem; font-size: 1.1875rem; font-variant-numeric: tabular-nums; }
+.your-working, .conundrum-answer { font-size: 1.25rem; }
+.your-working { margin-bottom: 1.25rem; }
+.conundrum-answer strong { letter-spacing: 0.06em; }
+.quiet:disabled { opacity: 0.45; cursor: default; }
 
 /* Results */
 .results { margin-top: 1.5rem; padding: clamp(1.25rem, 4vw, 2rem); border-radius: 16px; background: var(--panel); }

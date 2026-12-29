@@ -7,14 +7,14 @@ const LARGE_NUMBERS = [25, 50, 75, 100];
 const SMALL_NUMBERS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].flatMap((number) => [number, number]);
 const ROUND_NUMBER_COUNT = 6;
 
-export function drawNumbers(largeCount) {
+export function drawNumbers(largeCount, random) {
   return [
-    ...drawTiles(LARGE_NUMBERS, largeCount),
-    ...drawTiles(SMALL_NUMBERS, ROUND_NUMBER_COUNT - largeCount),
+    ...drawTiles(LARGE_NUMBERS, largeCount, random),
+    ...drawTiles(SMALL_NUMBERS, ROUND_NUMBER_COUNT - largeCount, random),
   ];
 }
 
-export const drawTarget = () => 100 + Math.floor(Math.random() * 900);
+export const drawTarget = (random = Math.random) => 100 + Math.floor(random() * 900);
 
 function compareLists(a, b) {
   for (let i = 0; i < Math.min(a.length, b.length); i += 1) {
@@ -68,6 +68,10 @@ function isGrouped(expression) {
 const wrap = (expression) =>
   /^\d+$/.test(expression) || isGrouped(expression) ? expression : `(${expression})`;
 
+// Join two expressions, adding brackets where they are needed.
+export const joinExpressions = (left, operator, right) =>
+  `${wrap(left)} ${operator} ${wrap(right)}`;
+
 // Every value that uses all of these sorted numbers, each with its simplest
 // expression. `known` remembers groups of numbers already worked out.
 function reachableValues(numbers, known) {
@@ -108,7 +112,7 @@ function reachableValues(numbers, known) {
 
     entries = [...best.values()].sort((x, y) => x.order - y.order);
     for (const entry of entries) {
-      entry.expression = `${wrap(entry.left.expression)} ${entry.operator} ${wrap(entry.right.expression)}`;
+      entry.expression = joinExpressions(entry.left.expression, entry.operator, entry.right.expression);
     }
   }
 

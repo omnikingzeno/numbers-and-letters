@@ -50,3 +50,6 @@ htmlcov/
 
 # Jupyter checkpoints
 .ipynb_checkpoints/
+
+# Daily puzzles, which are only ever made when the site is published
+docs/daily.json
