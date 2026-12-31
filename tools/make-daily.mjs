@@ -21,9 +21,9 @@ const docs = new URL("../docs/", import.meta.url);
 const MIN_KEY_LENGTH = 32;
 const MIN_LONGEST_WORD = 7;
 const MIN_NUMBERS_NEEDED = 4;
-// GitHub can start jobs late, so the next challenge is published a little early.
+// The nightly job publishes at 23:45 UTC, so the next challenge is ready by midnight.
 // The page doesn't show it until its day begins.
-const PUBLISH_EARLY_MS = 90 * 60 * 1000;
+const PUBLISH_EARLY_MS = 20 * 60 * 1000;
 
 function makeLetters(random) {
   for (;;) {

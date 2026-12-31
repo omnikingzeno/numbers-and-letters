@@ -5,12 +5,13 @@ on:
   push:
     branches: [main]
   schedule:
-    # The first run is before midnight UTC, and publishes the next challenge early.
-    # The others are backups, in case GitHub starts it late or skips it.
-    - cron: "47 22 * * *"
-    - cron: "37 23 * * *"
-    - cron: "17 0 * * *"
-    - cron: "17 1 * * *"
+    # GitHub often starts scheduled jobs hours late, so these are well before
+    # midnight UTC. Whichever starts in time waits, then publishes the next challenge.
+    - cron: "23 14 * * *"
+    - cron: "23 16 * * *"
+    - cron: "23 18 * * *"
+    - cron: "23 20 * * *"
+    - cron: "23 22 * * *"
   workflow_dispatch:
 
 permissions:
@@ -18,19 +19,42 @@ permissions:
   pages: write
   id-token: write
 
-concurrency:
-  group: pages
-  cancel-in-progress: false
-
 jobs:
-  publish:
+  wait:
+    if: github.event_name == 'schedule'
     runs-on: ubuntu-latest
+    timeout-minutes: 320
+    # Only one run needs to wait, so a newer one takes over from an older one.
+    concurrency:
+      group: wait-${{ github.event_name }}
+      cancel-in-progress: true
+    steps:
+      - name: Wait until just before midnight UTC
+        run: |
+          seconds=$(( $(date -u -d 23:45 +%s) - $(date -u +%s) ))
+          # Outside these limits, publish now. That covers a run that starts after
+          # midnight, when today's challenge may still be missing.
+          if [ "$seconds" -gt 0 ] && [ "$seconds" -le 18000 ]; then
+            echo "Waiting $(( seconds / 60 )) minutes."
+            sleep "$seconds"
+          fi
+
+  publish:
+    needs: wait
+    # Pushes and manual runs skip the wait.
+    if: ${{ !cancelled() && (needs.wait.result == 'success' || needs.wait.result == 'skipped') }}
+    runs-on: ubuntu-latest
+    concurrency:
+      group: pages
+      cancel-in-progress: false
     timeout-minutes: 10
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: main # Not the commit from before the wait, which may be out of date
       - uses: actions/setup-node@v7
         with:
           node-version: 24

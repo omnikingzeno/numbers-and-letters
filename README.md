@@ -53,8 +53,11 @@ Daily puzzles
 A GitHub Actions job makes each day's puzzles with `tools/make-daily.mjs` and publishes
 them as `daily.json`. A new challenge starts at midnight UTC. The puzzles depend on a
 secret key, stored as the `DAILY_KEY` repository secret, so future ones can't be worked
-out from this repository. The next challenge is published up to 90 minutes early in case
-the job runs late, and the page doesn't show it until its day starts.
+out from this repository.
+
+GitHub often starts scheduled jobs hours late, so the job is scheduled for the afternoon
+and evening, then waits and publishes the next challenge at about 23:45 UTC. The page
+doesn't show it until its day starts.
 
 - Never commit the key or `daily.json`, and don't print puzzles in the job.
 - Changing the key, the solvers, the word list or the puzzle rules can change the current
