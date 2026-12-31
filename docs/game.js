@@ -609,9 +609,25 @@ function letterResults() {
 }
 
 function numberResults() {
+  if (isDaily) return [...dailyNumberHeading(), ...numberAnswers()];
+
+  // Nothing about the answers is shown until the player asks, not even whether
+  // the target can be made.
+  const reveal = button("solid reveal", "Show the answers", () => {
+    const answers = numberAnswers();
+    invitation.remove();
+    reveal.replaceWith(...answers);
+    answers[0].tabIndex = -1;
+    answers[0].focus({ preventScroll: true });
+  });
+  const invitation = element("p", "", "Keep working on it, or see how close you could get.");
+  return [element("h2", "", "Did you get it?"), invitation, reveal];
+}
+
+function numberAnswers() {
   const { distance, solutions } = numbersSolver.findBestSolutions(round.target, round.numbers);
   const pretty = ({ expression, value }) => `${prettySum(expression)} = ${value}`;
-  const nodes = isDaily ? dailyNumberHeading() : [element("h2", "", "Did you get it?")];
+  const nodes = [];
   const many = solutions.length > 1;
   if (distance === 0) {
     nodes.push(element("p", "", many

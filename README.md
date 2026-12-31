@@ -11,8 +11,8 @@ Two quick word and number games against a 30-second clock.
   can from nine letters. When time runs out, you see which words are correct and the
   longest ones you could have made.
 - **Numbers round:** choose how many large numbers you want, then work out the target
-  on paper. When time runs out, you see how it could be done, or the closest possible
-  answer. Your own answer isn't checked.
+  on paper. When time runs out, you can reveal how it could be done, or the closest
+  possible answer. Your own answer isn't checked.
 
 This is a fan-made project, not connected with any television programme.
 
